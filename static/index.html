@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebServeOAI – Proxy Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #6c63ff;
+      --accent-dim: #3d3880;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --code-bg: #0d1117;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+    header {
+      max-width: 900px;
+      margin: 0 auto 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header .logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header p { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+
+    .container { max-width: 900px; margin: 0 auto; display: grid; gap: 1.25rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+    }
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.9rem;
+    }
+
+    /* Status indicators */
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.95rem;
+    }
+    .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--muted);
+    }
+    .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .dot.red   { background: var(--red);   box-shadow: 0 0 6px var(--red);   }
+    .dot.yellow{ background: var(--yellow);box-shadow: 0 0 6px var(--yellow);}
+
+    /* Grid for two cards side-by-side */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media(max-width:600px){ .two-col { grid-template-columns: 1fr; } }
+
+    /* Key value pairs */
+    .kv { display: flex; flex-direction: column; gap: 0.55rem; }
+    .kv-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .kv-label { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+    .kv-value { font-size: 0.85rem; font-family: 'Consolas', monospace; color: var(--text); text-align: right; word-break: break-all; }
+
+    /* Models list */
+    .model-list { display: flex; flex-direction: column; gap: 0.4rem; }
+    .model-item {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.8rem;
+      font-family: 'Consolas', monospace;
+      color: #a78bfa;
+    }
+    .no-models { color: var(--muted); font-size: 0.85rem; font-style: italic; }
+
+    /* Code blocks */
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.9rem 1rem;
+      font-size: 0.78rem;
+      font-family: 'Consolas', 'Monaco', monospace;
+      overflow-x: auto;
+      line-height: 1.6;
+      color: #c9d1d9;
+    }
+    pre .kw  { color: #ff7b72; }
+    pre .str { color: #a5d6ff; }
+    pre .cmt { color: #8b949e; }
+    pre .num { color: #79c0ff; }
+    pre .key { color: #d2a8ff; }
+
+    /* Copy button */
+    .copy-wrap { position: relative; }
+    .copy-btn {
+      position: absolute; top: 0.5rem; right: 0.5rem;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      border-radius: 5px;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .copy-btn:hover { background: var(--accent); }
+    .copy-btn.copied { background: var(--green); border-color: var(--green); }
+
+    /* API key masked */
+    .key-display {
+      display: flex; align-items: center; gap: 0.5rem;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.82rem;
+      font-family: 'Consolas', monospace;
+    }
+    .key-display code { flex: 1; color: #a5d6ff; word-break: break-all; }
+    .key-display button {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 0.8rem; white-space: nowrap;
+      padding: 0 0.3rem;
+    }
+    .key-display button:hover { color: var(--text); }
+
+    /* Endpoints table */
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th { text-align: left; padding: 0.4rem 0.6rem; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+    td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .method { font-family: monospace; font-weight: 700; font-size: 0.72rem; padding: 0.15rem 0.4rem; border-radius: 4px; }
+    .method.GET  { background: #134e4a; color: #6ee7b7; }
+    .method.POST { background: #1e3a5f; color: #93c5fd; }
+    td code { font-family: 'Consolas', monospace; color: #d2a8ff; font-size: 0.8rem; }
+
+    /* Spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+    .refresh-btn {
+      margin-left: auto;
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 0.3rem 0.65rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .refresh-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    .card-header-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
+    .card-header-row .card-title { margin-bottom: 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">&#9881;</div>
+  <div>
+    <h1>WebServeOAI</h1>
+    <p>OpenAI-compatible proxy &rsaquo; LMStudio</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Status row -->
+  <div class="two-col">
+    <div class="card" id="proxy-card">
+      <div class="card-title">Proxy Status</div>
+      <div class="status-row">
+        <span class="dot green"></span>
+        <span>Running</span>
+      </div>
+      <div class="kv" style="margin-top:0.9rem;" id="proxy-details">
+        <div class="kv-row">
+          <span class="kv-label">Endpoint</span>
+          <span class="kv-value" id="proxy-endpoint">—</span>
+        </div>
+        <div class="kv-row">
+          <span class="kv-label">API Keys</span>
+          <span class="kv-value" id="proxy-keys">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="lm-card">
+      <div class="card-title">LMStudio Backend</div>
+      <div class="status-row">
+        <span class="dot yellow" id="lm-dot"></span>
+        <span id="lm-status-text">Checking…</span>
+      </div>
+      <div class="kv" style="margin-top:0.9rem;">
+        <div class="kv-row">
+          <span class="kv-label">URL</span>
+          <span class="kv-value" id="lm-url">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Key -->
+  <div class="card">
+    <div class="card-title">Your API Key</div>
+    <div class="key-display">
+      <code id="api-key-display">Loading…</code>
+      <button onclick="toggleKeyVisibility()" id="toggle-btn">Show</button>
+      <button onclick="copyKey()">Copy</button>
+    </div>
+    <p style="color:var(--muted);font-size:0.78rem;margin-top:0.6rem;">
+      Use this as <code style="color:#a5d6ff">Authorization: Bearer &lt;key&gt;</code> in your requests.
+      Change keys in <code style="color:#a5d6ff">config.json</code>.
+    </p>
+  </div>
+
+  <!-- Models -->
+  <div class="card">
+    <div class="card-header-row">
+      <div class="card-title">Loaded Models</div>
+      <button class="refresh-btn" onclick="loadStatus()">&#8635; Refresh</button>
+    </div>
+    <div class="model-list" id="model-list">
+      <span class="spinner"></span>
+    </div>
+  </div>
+
+  <!-- Endpoints reference -->
+  <div class="card">
+    <div class="card-title">Supported Endpoints</div>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Path</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="method GET">GET</span></td><td><code>/v1/models</code></td><td>List available models</td></tr>
+        <tr><td><span class="method POST">POST</span></td><td><code>/v1/chat/completions</code></td><td>Chat completions (streaming supported)</td></tr>
+        <tr><td><span class="method POST">POST</span></td><td><code>/v1/completions</code></td><td>Text completions (streaming supported)</td></tr>
+        <tr><td><span class="method POST">POST</span></td><td><code>/v1/embeddings</code></td><td>Generate embeddings</td></tr>
+        <tr><td><span class="method GET">GET</span></td><td><code>/v1/*</code></td><td>All other OpenAI-compatible routes</td></tr>
+        <tr><td><span class="method GET">GET</span></td><td><code>/health</code></td><td>Liveness probe</td></tr>
+        <tr><td><span class="method GET">GET</span></td><td><code>/status</code></td><td>JSON status &amp; model list</td></tr>
+        <tr><td><span class="method GET">GET</span></td><td><code>/docs</code></td><td>Interactive API docs (Swagger)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Usage examples -->
+  <div class="card">
+    <div class="card-title">Quick Start</div>
+
+    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:0.7rem;">cURL — list models</p>
+    <div class="copy-wrap">
+      <pre id="ex-curl-models"><span class="kw">curl</span> <span class="str">http://YOUR_IP:<span id="ex-port1">8000</span>/v1/models</span> \
+  -H <span class="str">"Authorization: Bearer <span id="ex-key1">sk-webserveoai-default-key-please-change-me</span>"</span></pre>
+      <button class="copy-btn" onclick="copyPre('ex-curl-models', this)">Copy</button>
+    </div>
+
+    <p style="font-size:0.82rem;color:var(--muted);margin:1rem 0 0.7rem;">cURL — chat completion</p>
+    <div class="copy-wrap">
+      <pre id="ex-curl-chat"><span class="kw">curl</span> <span class="str">http://YOUR_IP:<span id="ex-port2">8000</span>/v1/chat/completions</span> \
+  -H <span class="str">"Content-Type: application/json"</span> \
+  -H <span class="str">"Authorization: Bearer <span id="ex-key2">sk-webserveoai-default-key-please-change-me</span>"</span> \
+  -d <span class="str">'{
+    "model": "your-model-name",
+    "messages": [{"role": "user", "content": "Hello!"}],
+    "stream": false
+  }'</span></pre>
+      <button class="copy-btn" onclick="copyPre('ex-curl-chat', this)">Copy</button>
+    </div>
+
+    <p style="font-size:0.82rem;color:var(--muted);margin:1rem 0 0.7rem;">Python (openai SDK)</p>
+    <div class="copy-wrap">
+      <pre id="ex-python"><span class="kw">from</span> openai <span class="kw">import</span> OpenAI
+
+client = OpenAI(
+    <span class="key">base_url</span>=<span class="str">"http://YOUR_IP:<span id="ex-port3">8000</span>/v1"</span>,
+    <span class="key">api_key</span>=<span class="str">"<span id="ex-key3">sk-webserveoai-default-key-please-change-me</span>"</span>,
+)
+
+response = client.chat.completions.create(
+    <span class="key">model</span>=<span class="str">"<span id="ex-model">your-model-name</span>"</span>,
+    <span class="key">messages</span>=[{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: <span class="str">"Hello!"</span>}],
+)
+<span class="kw">print</span>(response.choices[<span class="num">0</span>].message.content)</pre>
+      <button class="copy-btn" onclick="copyPre('ex-python', this)">Copy</button>
+    </div>
+
+    <p style="font-size:0.82rem;color:var(--muted);margin:1rem 0 0.7rem;">Open WebUI / Any OpenAI-compatible app</p>
+    <div class="copy-wrap">
+      <pre id="ex-webui">API Base URL : http://YOUR_IP:<span id="ex-port4">8000</span>/v1
+API Key      : <span id="ex-key4">sk-webserveoai-default-key-please-change-me</span></pre>
+      <button class="copy-btn" onclick="copyPre('ex-webui', this)">Copy</button>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  // ---- State ----
+  let _realKey = '';
+  let _keyVisible = false;
+  let _port = 8000;
+
+  // ---- Load /status ----
+  async function loadStatus() {
+    try {
+      const res = await fetch('/status');
+      const data = await res.json();
+
+      // Proxy info
+      _port = data.proxy.port || 8000;
+      document.getElementById('proxy-endpoint').textContent =
+        `0.0.0.0:${_port}  (all interfaces)`;
+      document.getElementById('proxy-keys').textContent =
+        `${data.proxy.api_keys_configured} configured`;
+
+      // LMStudio
+      const dot  = document.getElementById('lm-dot');
+      const text = document.getElementById('lm-status-text');
+      document.getElementById('lm-url').textContent = data.lmstudio.url;
+      if (data.lmstudio.status === 'connected') {
+        dot.className = 'dot green'; text.textContent = 'Connected';
+      } else if (data.lmstudio.status === 'unreachable') {
+        dot.className = 'dot red'; text.textContent = 'Unreachable – is LMStudio running?';
+      } else {
+        dot.className = 'dot yellow'; text.textContent = data.lmstudio.status;
+      }
+
+      // Models
+      const ml = document.getElementById('model-list');
+      const models = data.lmstudio.models || [];
+      if (models.length === 0) {
+        ml.innerHTML = '<span class="no-models">No models loaded in LMStudio</span>';
+      } else {
+        ml.innerHTML = models.map(m =>
+          `<div class="model-item">${escHtml(m)}</div>`
+        ).join('');
+        // Update example model
+        const exModel = document.getElementById('ex-model');
+        if (exModel) exModel.textContent = models[0];
+      }
+
+      // Update example ports
+      ['ex-port1','ex-port2','ex-port3','ex-port4'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = _port;
+      });
+
+    } catch (e) {
+      console.error('Failed to load /status', e);
+    }
+  }
+
+  // ---- Load API key from /v1/models auth header (just display the env) ----
+  async function loadKey() {
+    // We can't retrieve the key from the server for security reasons.
+    // Read it from config display placeholder instead.
+    // The key shown here is the first key from config — populated server-side via /status is not ideal
+    // so we use the placeholder value shown in the HTML and let the user read config.json.
+    _realKey = document.getElementById('ex-key1').textContent || 'see config.json';
+    updateKeyDisplay();
+  }
+
+  function updateKeyDisplay() {
+    const el = document.getElementById('api-key-display');
+    if (_keyVisible) {
+      el.textContent = _realKey;
+    } else {
+      el.textContent = _realKey.slice(0, 8) + '●●●●●●●●●●●●●●●●●●●●';
+    }
+  }
+
+  function toggleKeyVisibility() {
+    _keyVisible = !_keyVisible;
+    document.getElementById('toggle-btn').textContent = _keyVisible ? 'Hide' : 'Show';
+    updateKeyDisplay();
+  }
+
+  function copyKey() {
+    navigator.clipboard.writeText(_realKey).catch(() => {});
+  }
+
+  // ---- Copy pre blocks ----
+  function copyPre(id, btn) {
+    const el = document.getElementById(id);
+    navigator.clipboard.writeText(el.innerText || el.textContent).then(() => {
+      btn.textContent = 'Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+    }).catch(() => {});
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ---- Boot ----
+  loadStatus();
+  loadKey();
+</script>
+</body>
+</html>
